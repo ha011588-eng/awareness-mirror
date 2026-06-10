@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مرايا الحقيقة — تأثير المخدرات على الملامح</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@300;400;700;800&display=swap');
+
+  :root {
+    --red: #c0392b;
+    --dark-red: #7b0d0d;
+    --orange: #e67e22;
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --text: #f0ece4;
+    --muted: #888;
+    --border: #2a2a2a;
+    --glow-red: rgba(192,57,43,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Cairo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.5;
+  }
+
+  header {
+    text-align: center;
+    padding: 2rem 1rem 1rem;
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120px;
+    height: 2px;
+    background: var(--red);
+  }
+
+  .logo-tag {
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    color: var(--red);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+    opacity: 0.9;
+  }
+
+  h1 {
+    font-family: 'Tajawal', sans-serif;
+    font-size: clamp(1.6rem, 4vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  h1 span {
+    color: var(--red);
+  }
+
+  .subtitle {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-weight: 300;
+    max-width: 500px;
+    margin-inline: auto;
+  }
+
+  /* Main layout */
+  .main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  @media (max-width: 800px) {
+    .main { grid-template-columns: 1fr; }
+  }
+
+  /* Camera section */
+  .camera-wrap {
+    position: relative;
+    border-radius: 2px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 4/3;
+    border: 1px solid var(--border);
+    box-shadow: 0 0 60px rgba(0,0,0,0.8), 0 0 0 1px var(--border);
+  }
+
+  .camera-wrap::before {
+    content: 'LIVE';
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 10;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: #fff;
+    background: var(--red);
+    padding: 3px 8px;
+    border-radius: 2px;
+  }
+
+  #videoEl {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform: scaleX(-1);
+  }
+
+  #canvasEl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(-1);
+  }
+
+  /* Vignette on camera */
+  .camera-wrap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.7) 100%);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* Stage indicator */
+  .stage-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding: 0.8rem 1.2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+  }
+
+  .stage-icon {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #2ecc71;
+    flex-shrink: 0;
+    animation: pulse-green 2s infinite;
+  }
+
+  .stage-icon.warning { background: var(--orange); animation: pulse-orange 1.5s infinite; }
+  .stage-icon.danger  { background: var(--red);    animation: pulse-red 1s infinite; }
+
+  @keyframes pulse-green  { 0%,100%{box-shadow:0 0 0 0 rgba(46,204,113,.4)} 50%{box-shadow:0 0 0 6px rgba(46,204,113,0)} }
+  @keyframes pulse-orange { 0%,100%{box-shadow:0 0 0 0 rgba(230,126,34,.4)} 50%{box-shadow:0 0 0 6px rgba(230,126,34,0)} }
+  @keyframes pulse-red    { 0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,.5)} 50%{box-shadow:0 0 0 8px rgba(192,57,43,0)} }
+
+  .stage-label {
+    font-family: 'Tajawal', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    flex: 1;
+  }
+
+  .stage-time {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-weight: 300;
+  }
+
+  /* Start button */
+  #startBtn {
+    width: 100%;
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--red);
+    color: #fff;
+    border: none;
+    border-radius: 2px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: background 0.2s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #startBtn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  #startBtn:hover  { background: #a93226; }
+  #startBtn:active { transform: scale(0.98); }
+  #startBtn:disabled { background: #333; color: #666; cursor: default; }
+
+  /* Side panel */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  /* Slider control */
+  .control-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 1.5rem;
+  }
+
+  .control-box h3 {
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    color: var(--red);
+    text-transform: uppercase;
+    margin-bottom: 1.2rem;
+    opacity: 0.9;
+  }
+
+  .slider-wrap {
+    position: relative;
+    padding-bottom: 2rem;
+  }
+
+  .slider-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 0.6rem;
+    font-weight: 600;
+  }
+
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to left, var(--red) var(--pct, 0%), var(--border) var(--pct, 0%));
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--red);
+    border: 3px solid var(--bg);
+    box-shadow: 0 0 10px var(--glow-red);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  .slider-value {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+    transition: color 0.3s;
+  }
+
+  /* Effects list */
+  .effects-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .effect-item {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.6rem 0.8rem;
+    background: var(--surface2);
+    border-radius: 2px;
+    border: 1px solid transparent;
+    transition: border-color 0.3s, opacity 0.3s;
+    opacity: 0.4;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .effect-item.active {
+    border-color: var(--border);
+    opacity: 1;
+    color: var(--text);
+  }
+
+  .effect-item.active .dot { background: var(--red); }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #333;
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  /* Info box */
+  .info-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 1.5rem;
+    border-right: 3px solid var(--red);
+  }
+
+  .info-box h3 {
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    color: var(--red);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .fact {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.8;
+    display: none;
+  }
+
+  .fact.visible { display: block; color: var(--text); opacity: 0.85; }
+
+  /* Screenshot btn */
+  #screenshotBtn {
+    width: 100%;
+    padding: 0.9rem;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  #screenshotBtn:hover { border-color: var(--red); color: var(--red); }
+  #screenshotBtn:disabled { opacity: 0.3; cursor: default; }
+
+  /* Overlay message */
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    gap: 1rem;
+    text-align: center;
+    padding: 2rem;
+    backdrop-filter: blur(2px);
+  }
+
+  #overlay .ov-icon {
+    font-size: 2.5rem;
+    opacity: 0.6;
+  }
+
+  #overlay p {
+    font-size: 0.85rem;
+    color: var(--muted);
+    max-width: 240px;
+    line-height: 1.7;
+  }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 2rem 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.75rem;
+    color: #444;
+    letter-spacing: 0.05em;
+  }
+
+  /* Screenshot flash */
+  .flash {
+    animation: flashAnim 0.3s ease-out;
+  }
+
+  @keyframes flashAnim {
+    0%   { filter: brightness(3); }
+    100% { filter: brightness(1); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-tag">حملة التوعية ضد المخدرات</div>
+  <h1>مرايا <span>الحقيقة</span></h1>
+  <p class="subtitle">شوف كيف تغير المخدرات ملامحك مع مرور الوقت</p>
+</header>
+
+<div class="main">
+  <!-- Camera column -->
+  <div>
+    <div class="camera-wrap" id="cameraWrap">
+      <video id="videoEl" autoplay playsinline muted></video>
+      <canvas id="canvasEl"></canvas>
+      <div id="overlay">
+        <div class="ov-icon">📷</div>
+        <p>اضغط "تشغيل الكاميرا" عشان تشوف التأثير على وشك</p>
+      </div>
+    </div>
+
+    <div class="stage-bar" id="stageBar">
+      <div class="stage-icon" id="stageIcon"></div>
+      <span class="stage-label" id="stageLabel">لا يوجد تعاطي</span>
+      <span class="stage-time" id="stageTime">البداية</span>
+    </div>
+
+    <button id="startBtn">▶ تشغيل الكاميرا</button>
+  </div>
+
+  <!-- Side panel -->
+  <div class="panel">
+    <div class="control-box">
+      <h3>مستوى التأثير</h3>
+      <div class="slider-wrap">
+        <div class="slider-labels">
+          <span>بدون تعاطي</span>
+          <span>تعاطي مزمن</span>
+        </div>
+        <input type="range" id="effectSlider" min="0" max="100" value="0" disabled>
+        <div class="slider-value" id="sliderValue">لا يوجد تأثير</div>
+      </div>
+
+      <div class="effects-list" id="effectsList">
+        <div class="effect-item" data-min="1">
+          <div class="dot"></div>
+          <span>شحوب وصفرة الجلد</span>
+        </div>
+        <div class="effect-item" data-min="20">
+          <div class="dot"></div>
+          <span>احمرار واتساع حدقة العين</span>
+        </div>
+        <div class="effect-item" data-min="35">
+          <div class="dot"></div>
+          <span>انتفاخ وتورم الوجه</span>
+        </div>
+        <div class="effect-item" data-min="50">
+          <div class="dot"></div>
+          <span>هبوط وترهل الملامح</span>
+        </div>
+        <div class="effect-item" data-min="70">
+          <div class="dot"></div>
+          <span>تشقق وجفاف الجلد</span>
+        </div>
+        <div class="effect-item" data-min="85">
+          <div class="dot"></div>
+          <span>إنهاك شديد وشحوب حاد</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-box">
+      <h3>هل تعلم؟</h3>
+      <div class="fact" id="fact0">
+        هذا هو وجهك الطبيعي. المخدرات تبدأ تأثيرها من أول جرعة.
+      </div>
+      <div class="fact" id="fact20">
+        المخدرات تسبب توسع حدقة العين وإحمرار مستمر، مما يجعل التعاطي واضحاً للعيان.
+      </div>
+      <div class="fact" id="fact50">
+        بعد أشهر من التعاطي، يبدأ الوجه في الترهل والتورم بسبب ضعف الدورة الدموية.
+      </div>
+      <div class="fact" id="fact85">
+        التعاطي المزمن يشيخ الوجه بسرعة تفوق العمر الحقيقي بـ 10-20 سنة.
+      </div>
+    </div>
+
+    <button id="screenshotBtn" disabled>
+      📸 التقاط صورة للمقارنة
+    </button>
+  </div>
+</div>
+
+<footer>
+  هذا التطبيق للتوعية فقط &nbsp;|&nbsp; لا تدمر مستقبلك
+</footer>
+
+<script>
+const video   = document.getElementById('videoEl');
+const canvas  = document.getElementById('canvasEl');
+const ctx     = canvas.getContext('2d');
+const slider  = document.getElementById('effectSlider');
+const sliderVal = document.getElementById('sliderValue');
+const startBtn  = document.getElementById('startBtn');
+const screenshotBtn = document.getElementById('screenshotBtn');
+const overlay   = document.getElementById('overlay');
+const stageIcon = document.getElementById('stageIcon');
+const stageLabel = document.getElementById('stageLabel');
+const stageTime  = document.getElementById('stageTime');
+const effectItems = document.querySelectorAll('.effect-item');
+
+let stream = null;
+let animFrame = null;
+let isRunning = false;
+let lastEffect = -1;
+
+// Stages
+const stages = [
+  { min: 0,  max: 19,  label: 'لا يوجد تعاطي',      time: 'البداية',            cls: '',        factId: 'fact0' },
+  { min: 20, max: 49,  label: 'تعاطي مبكر',          time: 'أسابيع - أشهر',     cls: 'warning', factId: 'fact20' },
+  { min: 50, max: 84,  label: 'تعاطي متكرر',         time: 'أشهر - سنة',        cls: 'warning', factId: 'fact50' },
+  { min: 85, max: 100, label: 'إدمان مزمن',          time: 'سنوات',             cls: 'danger',  factId: 'fact85' },
+];
+
+function getStage(val) {
+  return stages.find(s => val >= s.min && val <= s.max);
+}
+
+function updateEffectsList(val) {
+  effectItems.forEach(item => {
+    const min = parseInt(item.dataset.min);
+    item.classList.toggle('active', val >= min);
+  });
+}
+
+function updateFacts(val) {
+  document.querySelectorAll('.fact').forEach(f => f.classList.remove('visible'));
+  const stage = getStage(val);
+  if (stage) document.getElementById(stage.factId)?.classList.add('visible');
+}
+
+function updateStageBar(val) {
+  const stage = getStage(val);
+  if (!stage) return;
+  stageIcon.className = 'stage-icon ' + stage.cls;
+  stageLabel.textContent = stage.label;
+  stageTime.textContent  = stage.time;
+}
+
+function updateSliderLabel(val) {
+  if (val === 0) { sliderVal.textContent = 'لا يوجد تأثير'; return; }
+  if (val < 20)  { sliderVal.textContent = `تأثير بسيط — ${val}%`; return; }
+  if (val < 50)  { sliderVal.textContent = `تأثير واضح — ${val}%`; return; }
+  if (val < 85)  { sliderVal.textContent = `تأثير شديد — ${val}%`; return; }
+  sliderVal.textContent = `تأثير حاد جداً — ${val}%`;
+}
+
+// CSS variable for slider fill
+function updateSliderFill(val) {
+  const pct = (100 - val); // RTL: right side is 0
+  slider.style.setProperty('--pct', pct + '%');
+}
+
+slider.addEventListener('input', () => {
+  const val = parseInt(slider.value);
+  updateSliderLabel(val);
+  updateSliderFill(val);
+  updateEffectsList(val);
+  updateFacts(val);
+  updateStageBar(val);
+});
+
+// ─── Video processing ──────────────────────────────────────────────
+function applyEffect(val) {
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Draw video frame
+  ctx.drawImage(video, 0, 0, W, H);
+
+  if (val === 0) return;
+
+  const t = val / 100; // 0..1
+
+  // Get pixel data
+  const imgData = ctx.getImageData(0, 0, W, H);
+  const d = imgData.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i], g = d[i+1], b = d[i+2];
+
+    // 1. Pallor / yellowing (desaturate + shift to yellow-green)
+    if (t > 0) {
+      const gray = 0.299*r + 0.587*g + 0.114*b;
+      const satFactor = Math.max(0, 1 - t * 0.65);
+      r = gray + (r - gray) * satFactor;
+      g = gray + (g - gray) * satFactor;
+      b = gray + (b - gray) * satFactor;
+
+      // Yellow tint
+      const yellowing = t * 0.3;
+      r = r + (255 - r) * yellowing * 0.25;
+      g = g + (220 - g) * yellowing * 0.12;
+      b = b * (1 - yellowing * 0.35);
+    }
+
+    // 2. Sickly green tint at high levels
+    if (t > 0.4) {
+      const extra = (t - 0.4) / 0.6;
+      g = Math.min(255, g + extra * 15);
+      b = Math.max(0, b - extra * 20);
+    }
+
+    // 3. Darken / shadows under eyes area (rough: lower quarter of top half)
+    if (t > 0.3) {
+      const y = Math.floor(i / 4 / W);
+      const x = (i / 4) % W;
+      // rough eye region
+      const eyeZone = (y > H * 0.28 && y < H * 0.48 && x > W * 0.15 && x < W * 0.85);
+      if (eyeZone) {
+        const darken = (t - 0.3) * 0.5;
+        r = r * (1 - darken * 0.6);
+        g = g * (1 - darken * 0.5);
+        b = b * (1 - darken * 0.4);
+      }
+    }
+
+    // 4. Overall darkness / fatigue
+    if (t > 0.5) {
+      const fatigue = (t - 0.5) * 0.5;
+      r = r * (1 - fatigue * 0.3);
+      g = g * (1 - fatigue * 0.3);
+      b = b * (1 - fatigue * 0.3);
+    }
+
+    d[i]   = Math.round(Math.min(255, Math.max(0, r)));
+    d[i+1] = Math.round(Math.min(255, Math.max(0, g)));
+    d[i+2] = Math.round(Math.min(255, Math.max(0, b)));
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+
+  // 5. CSS filter layer on canvas for extra effects
+  // Shakiness at extreme levels
+  if (val > 70) {
+    const shake = (val - 70) / 30 * 2;
+    const ox = (Math.random() - 0.5) * shake;
+    const oy = (Math.random() - 0.5) * shake;
+    canvas.style.transform = `scaleX(-1) translate(${ox}px,${oy}px)`;
+  } else {
+    canvas.style.transform = 'scaleX(-1)';
+  }
+
+  // Redness overlay on eyes/face using a second canvas draw
+  if (val > 20) {
+    const redAlpha = Math.min(0.18, (val - 20) / 80 * 0.25);
+    ctx.fillStyle = `rgba(180, 40, 40, ${redAlpha})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Blur for extreme levels
+  if (val > 80) {
+    const blurAmt = ((val - 80) / 20) * 1.5;
+    canvas.style.filter = `blur(${blurAmt}px)`;
+  } else {
+    canvas.style.filter = 'none';
+  }
+}
+
+function loop() {
+  if (!isRunning) return;
+  const W = video.videoWidth  || 640;
+  const H = video.videoHeight || 480;
+  if (canvas.width !== W)  canvas.width  = W;
+  if (canvas.height !== H) canvas.height = H;
+  applyEffect(parseInt(slider.value));
+  animFrame = requestAnimationFrame(loop);
+}
+
+// ─── Start camera ──────────────────────────────────────────────────
+startBtn.addEventListener('click', async () => {
+  if (isRunning) {
+    // Stop
+    isRunning = false;
+    cancelAnimationFrame(animFrame);
+    stream?.getTracks().forEach(t => t.stop());
+    stream = null;
+    overlay.style.display = 'flex';
+    startBtn.textContent = '▶ تشغيل الكاميرا';
+    slider.disabled = true;
+    screenshotBtn.disabled = true;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+    video.srcObject = stream;
+    await video.play();
+    overlay.style.display = 'none';
+    isRunning = true;
+    slider.disabled = false;
+    screenshotBtn.disabled = false;
+    startBtn.textContent = '⏹ إيقاف الكاميرا';
+    // init
+    updateSliderFill(0);
+    updateFacts(0);
+    updateEffectsList(0);
+    updateStageBar(0);
+    loop();
+  } catch(err) {
+    overlay.innerHTML = `<div class="ov-icon">🚫</div><p>تعذّر الوصول للكاميرا.<br>تأكد من السماح بالأذونات.</p>`;
+    console.error(err);
+  }
+});
+
+// ─── Screenshot ────────────────────────────────────────────────────
+screenshotBtn.addEventListener('click', () => {
+  // Flash effect
+  document.getElementById('cameraWrap').classList.add('flash');
+  setTimeout(() => document.getElementById('cameraWrap').classList.remove('flash'), 300);
+
+  // Draw final frame to offscreen canvas (mirrored)
+  const off = document.createElement('canvas');
+  off.width  = canvas.width;
+  off.height = canvas.height;
+  const octx = off.getContext('2d');
+  octx.translate(canvas.width, 0);
+  octx.scale(-1, 1);
+  octx.drawImage(canvas, 0, 0);
+
+  const link = document.createElement('a');
+  link.download = `مرايا-الحقيقة-${slider.value}%.png`;
+  link.href = off.toDataURL('image/png');
+  link.click();
+});
+</script>
+</body>
+</html>
